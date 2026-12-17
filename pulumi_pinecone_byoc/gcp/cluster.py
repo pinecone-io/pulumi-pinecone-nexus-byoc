@@ -24,8 +24,6 @@ from ..common.providers import (
     DEFAULT_WORKSPACE_NAME,
     AmpAccess,
     AmpAccessArgs,
-    ApiKey,
-    ApiKeyArgs,
     CpgwApiKey,
     CpgwApiKeyArgs,
     DatadogApiKey,
@@ -34,8 +32,7 @@ from ..common.providers import (
     DefaultWorkspaceArgs,
     Environment,
     EnvironmentArgs,
-    ServiceAccount,
-    ServiceAccountArgs,
+    RetiredApiKey,
 )
 from ..common.registry import GCP_REGISTRY, NEXUS_GCP_REGISTRY
 from ..common.uninstaller import ClusterUninstaller
@@ -165,28 +162,9 @@ class PineconeGCPCluster(pulumi.ComponentResource):
             opts=pulumi.ResourceOptions(parent=self, depends_on=[self._environment]),
         )
 
-        self._service_account = ServiceAccount(
-            f"{config.resource_prefix}-service-account",
-            ServiceAccountArgs(
-                name=self._cell_name.apply(lambda cn: f"{cn}-sa"),
-                api_url=args.api_url,
-                secret=self._cpgw_api_key.key,
-            ),
-            opts=pulumi.ResourceOptions(parent=self, depends_on=[self._cpgw_api_key]),
-        )
-
-        self._api_key = ApiKey(
+        RetiredApiKey(
             f"{config.resource_prefix}-api-key",
-            ApiKeyArgs(
-                org_id=self._environment.org_id,
-                project_name="__SLI__",
-                key_name=self._cell_name.apply(lambda cn: f"{cn}-key"),
-                api_url=args.api_url,
-                auth0_domain=args.auth0_domain,
-                auth0_client_id=self._service_account.client_id,
-                auth0_client_secret=self._service_account.client_secret,
-            ),
-            opts=pulumi.ResourceOptions(parent=self, depends_on=[self._service_account]),
+            opts=pulumi.ResourceOptions(parent=self, retain_on_delete=True),
         )
 
         if config.datadog_enabled:
@@ -278,7 +256,6 @@ class PineconeGCPCluster(pulumi.ComponentResource):
             f"{config.resource_prefix}-k8s-secrets",
             k8s_provider=self._gke.k8s_provider,
             cpgw_api_key=self._cpgw_api_key.key,
-            gcps_api_key=self._api_key.value,
             dd_api_key=(
                 self._datadog_api_key.api_key
                 if self._datadog_api_key is not None
@@ -309,7 +286,6 @@ class PineconeGCPCluster(pulumi.ComponentResource):
                     for r in [
                         self._gke,
                         self._cpgw_api_key,
-                        self._api_key,
                         self._datadog_api_key,
                         self._alloydb,
                     ]
@@ -351,7 +327,6 @@ class PineconeGCPCluster(pulumi.ComponentResource):
             "gcp_k8s_version": args.kubernetes_version,
             "gcp_project": config.project,
             "image_registry": GCP_REGISTRY.base_url,
-            "sli_checkers_project_id": self._api_key.project_id,
             "customer_tags": args.labels or {},
             "public_access_enabled": args.public_access_enabled,
             # Enable the netstack *.wksp route only when Nexus is wired -- the same
@@ -464,7 +439,7 @@ class PineconeGCPCluster(pulumi.ComponentResource):
             nexus_sa_annotations = self._nexus_gcs.gcs_sa_email.apply(
                 lambda email: {"iam.gke.io/gcp-service-account": email}
             )
-            self._nexus_project_id = nx.byoc_project_id or self._api_key.project_id
+            self._nexus_project_id = nx.byoc_project_id
             self._nexus = Nexus(
                 f"{config.resource_prefix}-nexus",
                 k8s_provider=self._gke.k8s_provider,
@@ -565,11 +540,7 @@ class PineconeGCPCluster(pulumi.ComponentResource):
                 "system_db_endpoint": self._alloydb.system_db.endpoint if self._alloydb else None,
                 "environment_id": self._environment.id,
                 "environment_name": self._environment.env_name,
-                "service_account_id": self._service_account.id,
-                "service_account_client_id": self._service_account.client_id,
-                "api_key_project_id": self._api_key.project_id,
                 "subdomain": self._subdomain,
-                "sli_checkers_project_id": self._api_key.project_id,
                 "cpgw_api_key": self._k8s_secrets.cpgw_api_key,
                 "cpgw_admin_api_key_id": self._cpgw_api_key.key_id,
                 "datadog_api_key_id": (

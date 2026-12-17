@@ -23,6 +23,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from pulumi_pinecone_byoc.common.nexus import Nexus, NexusConfig  # noqa: E402
 
+PROJECT_ID = "123e4567-e89b-12d3-a456-426614174000"
+
 
 class _Mocks(pulumi.runtime.Mocks):
     def new_resource(self, args: pulumi.runtime.MockResourceArgs):
@@ -75,12 +77,20 @@ def test_single_mode_emits_no_foundationdb_mode_or_source():
 
 
 def test_config_accepts_external():
-    assert NexusConfig(fdb_mode="external").fdb_mode == "external"
+    assert NexusConfig(byoc_project_id=PROJECT_ID, fdb_mode="external").fdb_mode == "external"
+
+
+def test_config_requires_a_project():
+    try:
+        NexusConfig()  # type: ignore[call-arg]
+    except TypeError:
+        return
+    raise AssertionError("expected TypeError without byoc_project_id")
 
 
 def test_config_rejects_unknown_mode():
     try:
-        NexusConfig(fdb_mode="bogus")  # type: ignore[arg-type]
+        NexusConfig(byoc_project_id=PROJECT_ID, fdb_mode="bogus")  # type: ignore[arg-type]
     except ValueError:
         return
     raise AssertionError("expected ValueError for unknown fdb_mode")
@@ -99,7 +109,7 @@ def test_cluster_args_reject_external_on_postgres():
             pinecone_version="v",
             project="p",
             data_plane_backend="postgres",
-            nexus=NexusConfig(fdb_mode="external"),
+            nexus=NexusConfig(byoc_project_id=PROJECT_ID, fdb_mode="external"),
         )
     except ValueError:
         return
@@ -118,7 +128,7 @@ def test_cluster_args_allow_external_on_fdb():
         pinecone_version="v",
         project="p",
         data_plane_backend="fdb",
-        nexus=NexusConfig(fdb_mode="external"),
+        nexus=NexusConfig(byoc_project_id=PROJECT_ID, fdb_mode="external"),
     )
     assert args.nexus is not None and args.nexus.fdb_mode == "external"
 
@@ -135,7 +145,7 @@ def test_aws_cluster_args_reject_external_on_postgres():
             pinecone_api_key="k",
             pinecone_version="v",
             data_plane_backend="postgres",
-            nexus=NexusConfig(fdb_mode="external"),
+            nexus=NexusConfig(byoc_project_id=PROJECT_ID, fdb_mode="external"),
         )
     except ValueError:
         return
@@ -153,7 +163,7 @@ def test_aws_cluster_args_allow_external_on_fdb():
         pinecone_api_key="k",
         pinecone_version="v",
         data_plane_backend="fdb",
-        nexus=NexusConfig(fdb_mode="external"),
+        nexus=NexusConfig(byoc_project_id=PROJECT_ID, fdb_mode="external"),
     )
     assert args.nexus is not None and args.nexus.fdb_mode == "external"
 
@@ -170,7 +180,7 @@ def test_azure_cluster_args_reject_external_on_postgres():
             pinecone_api_key="k",
             pinecone_version="v",
             data_plane_backend="postgres",
-            nexus=NexusConfig(fdb_mode="external"),
+            nexus=NexusConfig(byoc_project_id=PROJECT_ID, fdb_mode="external"),
         )
     except ValueError:
         return
@@ -188,7 +198,7 @@ def test_azure_cluster_args_allow_external_on_fdb():
         pinecone_api_key="k",
         pinecone_version="v",
         data_plane_backend="fdb",
-        nexus=NexusConfig(fdb_mode="external"),
+        nexus=NexusConfig(byoc_project_id=PROJECT_ID, fdb_mode="external"),
     )
     assert args.nexus is not None and args.nexus.fdb_mode == "external"
 
@@ -206,7 +216,7 @@ def test_gcp_cluster_args_reject_single_on_fdb():
             pinecone_version="v",
             project="p",
             data_plane_backend="fdb",
-            nexus=NexusConfig(fdb_mode="single"),
+            nexus=NexusConfig(byoc_project_id=PROJECT_ID, fdb_mode="single"),
         )
     except ValueError:
         return
@@ -225,7 +235,7 @@ def test_aws_cluster_args_reject_single_on_fdb():
             pinecone_api_key="k",
             pinecone_version="v",
             data_plane_backend="fdb",
-            nexus=NexusConfig(fdb_mode="single"),
+            nexus=NexusConfig(byoc_project_id=PROJECT_ID, fdb_mode="single"),
         )
     except ValueError:
         return
@@ -244,7 +254,7 @@ def test_azure_cluster_args_reject_single_on_fdb():
             pinecone_api_key="k",
             pinecone_version="v",
             data_plane_backend="fdb",
-            nexus=NexusConfig(fdb_mode="single"),
+            nexus=NexusConfig(byoc_project_id=PROJECT_ID, fdb_mode="single"),
         )
     except ValueError:
         return
@@ -252,7 +262,7 @@ def test_azure_cluster_args_reject_single_on_fdb():
 
 
 def test_azure_cluster_args_reject_default_nexus_config_single():
-    # NexusConfig() defaults to single mode; the cluster guard must reject it
+    # NexusConfig defaults to single mode; the cluster guard must reject it
     # even on the fdb backend so the default is never a silent single-node deploy.
     try:
         from pulumi_pinecone_byoc.azure import PineconeAzureClusterArgs
@@ -265,7 +275,7 @@ def test_azure_cluster_args_reject_default_nexus_config_single():
             pinecone_api_key="k",
             pinecone_version="v",
             data_plane_backend="fdb",
-            nexus=NexusConfig(),
+            nexus=NexusConfig(byoc_project_id=PROJECT_ID),
         )
     except ValueError:
         return
