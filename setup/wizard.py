@@ -93,7 +93,7 @@ def _api_key_refs_from_toml(toml_text: str | None) -> set[str]:
     return set(_API_KEY_REF_RE.findall(toml_text))
 
 
-PINECONE_VERSION = "main-9061539"
+PINECONE_VERSION = "main-a902a84"
 NEXUS_VERSION = "main-575e0a3"
 
 # Inference-proxy model-routing template written into the generated project when

@@ -15,7 +15,7 @@ fails ``pulumi up``.
 
 import hashlib
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal
 
 import pulumi
@@ -160,10 +160,10 @@ class NexusConfig:
     version: str | None = None  # REQUIRED: the Nexus image tag; no DB-version fallback
     byoc_env: pulumi.Input[str] | None = None  # falls back to minted env name
     image_registry: str | None = None  # falls back to cloud-specific default
-    # BYOC single-tenant project id. None => the project the deploy mints for the
-    # cell (the __SLI__ ApiKey's project_id, also exported as sli_checkers_project_id);
-    # set only to pin Nexus to a different, pre-existing project.
-    byoc_project_id: pulumi.Input[str] | None = None
+    # REQUIRED: the BYOC single-tenant project Nexus runs in. The cell's __SLI__ project
+    # belongs to the control-plane gateway, which rotates its keys, deletes it with the
+    # environment and treats its indexes as internal, so Nexus can't share it.
+    byoc_project_id: pulumi.Input[str] = field(kw_only=True)
     # Short DNS-safe vault id; forms the index host's leftmost label
     # `nexus-{context_id}-{vault}`, which must stay <= 63 chars. None => a derived
     # `byoc{cell-suffix}` slug.
